@@ -537,4 +537,169 @@ test('definitive invalid application can return to editable answers without a qu
   assert.deepEqual(next.values, state.values)
 })
 
+// Native Forms email backup is an explicit, paused state, never an acceptance.
+const emailBackupChange = (fields = {}) => ({ type: 'email-backup', submissionId: changeId(700), values: { ...values(), first: 'Unreviewed other draft' }, at: START + 5000, ...fields })
+for (const [status, nextAttempt, nextAttemptAt] of [
+  ['queued', 0, START], ['waiting', 3, START + 45_000],
+  ['sending', 1, START + 15_000], ['exhausted', 10, null], ['blocked', 1, null],
+]) test(`email backup pauses ${status} while retaining the consented ID and answers`, () => {
+  const queue = pending({ status, nextAttempt, nextAttemptAt }), state = draft({ pending: queue, step: 3 })
+  const before = snapshot(state)
+  const result = applyApplicationChange(state, emailBackupChange())
+  assert.equal(snapshot(state), before)
+  assert.equal(result.pending.id, ID)
+  assert.deepEqual(result.pending.values, queue.values)
+  assert.deepEqual(result.values, queue.values)
+  assert.equal(result.pending.status, 'blocked')
+  assert.equal(result.pending.code, 'email_backup')
+  assert.equal(result.pending.nextAttemptAt, null)
+  assert.equal(result.pending.nextAttempt, nextAttempt)
+  assert.equal(result.pending.startedAt, START)
+  assert.equal(result.receipt, null)
+  assert.equal(result.step, 3)
+})
+test('direct draft email backup creates only a paused reviewed snapshot', () => {
+  const reviewed = values(), state = draft({ step: 3 })
+  const result = applyApplicationChange(state, emailBackupChange({ values: reviewed }))
+  assert.equal(result.pending.id, changeId(700))
+  assert.equal(result.pending.status, 'blocked')
+  assert.equal(result.pending.code, 'email_backup')
+  assert.equal(result.pending.nextAttemptAt, null)
+  assert.equal(result.pending.nextAttempt, 0)
+  assert.equal(result.receipt, null)
+  assert.deepEqual(result.pending.values, reviewed)
+  assert.notEqual(result.pending.values, reviewed)
+  reviewed.goal = 'Changed after preparing email'
+  assert.equal(result.pending.values.goal, values().goal)
+  assert.equal(state.pending, null)
+})
+test('email backup without valid reviewed values or reference cannot create a queue', () => {
+  const state = draft()
+  for (const invalid of [
+    { values: undefined }, { values: null }, { values: { ...values(), first: 'x'.repeat(81) } },
+    { submissionId: '' }, { submissionId: 'not-a-reference' },
+  ]) assert.equal(applyApplicationChange(state, emailBackupChange(invalid)), state)
+  assert.equal(applyApplicationChange(state, { type: 'email-backup' }), state)
+})
+test('email backup cannot change an accepted receipt or create a new pending item', () => {
+  const state = draft({ step: 3, receipt: { id: ID, at: START } })
+  assert.equal(applyApplicationChange(state, emailBackupChange()), state)
+  assert.equal(applyApplicationChange(state, { type: 'retry', at: START + 1000 }), state)
+})
+test('repeated email backup keeps the original paused reference and payload', () => {
+  const first = applyApplicationChange(draft({ pending: pending(), step: 3 }), emailBackupChange())
+  const second = applyApplicationChange(first, emailBackupChange({ submissionId: changeId(701), at: START + 10_000 }))
+  assert.deepEqual(second, first)
+})
+test('late attempt and failure cannot restart or overwrite an email-backup pause', () => {
+  const paused = applyApplicationChange(draft({ pending: pending(), step: 3 }), emailBackupChange())
+  for (const operation of [
+    { type: 'attempt', pending: pending({ status: 'sending', nextAttempt: 2, nextAttemptAt: START + 30_000 }) },
+    { type: 'failed', pending: pending({ status: 'waiting', nextAttempt: 1, nextAttemptAt: START + 15_000, error: 'Late network failure' }) },
+  ]) assert.equal(applyApplicationChange(paused, operation), paused)
+})
+test('an already in-flight native acceptance can finish a paused application', () => {
+  const paused = applyApplicationChange(draft({ pending: pending({ status: 'sending' }), step: 3 }), emailBackupChange())
+  const accepted = applyApplicationChange(paused, { type: 'accepted', submissionId: ID, receiptId: ID, at: START + 7000 })
+  assert.equal(accepted.pending, null)
+  assert.deepEqual(accepted.receipt, { id: ID, at: START + 7000 })
+  assert.deepEqual(accepted.values, values())
+  assert.deepEqual(restore(accepted), accepted)
+})
+test('paused email backup restores without manufacturing native acceptance', () => {
+  const paused = applyApplicationChange(draft({ pending: pending(), step: 3 }), emailBackupChange())
+  assert.deepEqual(restore(paused), paused)
+  assert.equal(restore(paused).receipt, null)
+  assert.equal(restore(paused).pending.nextAttemptAt, null)
+})
+test('explicit resume starts a new retry window using the same immutable reference and answers', () => {
+  const paused = applyApplicationChange(draft({ pending: pending({ nextAttempt: 8, error: 'Old network error' }), step: 3 }), emailBackupChange())
+  const before = snapshot(paused), now = START + 3_600_000
+  const resumed = applyApplicationChange(paused, { type: 'retry', at: now })
+  assert.equal(snapshot(paused), before)
+  assert.equal(resumed.pending.id, ID)
+  assert.deepEqual(resumed.pending.values, paused.pending.values)
+  assert.notEqual(resumed.pending.values, paused.pending.values)
+  assert.equal(resumed.pending.status, 'queued')
+  assert.equal(resumed.pending.nextAttempt, 0)
+  assert.equal(resumed.pending.nextAttemptAt, now)
+  assert.equal(resumed.pending.startedAt, now)
+  assert.equal(resumed.pending.code, '')
+  assert.equal(resumed.pending.error, '')
+  assert.equal(resumed.receipt, null)
+})
+test('email-backup pause locks fields steps submit and clear', () => {
+  const paused = applyApplicationChange(draft({ pending: pending(), step: 3 }), emailBackupChange())
+  for (const operation of [
+    { type: 'field', key: 'email', value: 'changed@example.invalid' }, { type: 'step', step: 0 },
+    { type: 'submit', submissionId: changeId(701), values: values(), at: START + 6000 }, { type: 'clear' },
+  ]) assert.equal(applyApplicationChange(paused, operation), paused)
+})
+test('closing before email-backup flush restores a paused queue and blocks stale failure and clear', () => {
+  const storage = storageWith(draft({ pending: pending(), step: 3 }))
+  append(storage, change(801, 'email-backup', { submissionId: changeId(700), values: values() }))
+  append(storage, change(802, 'failed', { pending: pending({ status: 'waiting', nextAttempt: 1, nextAttemptAt: START + 15_000 }) }))
+  append(storage, change(803, 'clear'))
+  const result = recover(storage.clone())
+  assert.equal(result.pending.code, 'email_backup')
+  assert.equal(result.pending.nextAttemptAt, null)
+  assert.equal(result.pending.id, ID)
+  assert.deepEqual(result.pending.values, values())
+  assert.equal(result.receipt, null)
+  assert.deepEqual(stripApplied(flushApplicationJournal(storage)), result)
+  assert.deepEqual(recover(storage.clone()), result)
+})
+test('journal-only direct email backup survives close without scheduling a POST', () => {
+  const storage = new MemoryStorage()
+  append(storage, change(801, 'email-backup', { submissionId: ID, values: values() }))
+  const result = recover(storage.clone())
+  assert.equal(result.pending.code, 'email_backup')
+  assert.equal(result.pending.status, 'blocked')
+  assert.equal(result.pending.id, ID)
+  assert.equal(result.pending.nextAttemptAt, null)
+  assert.equal(result.receipt, null)
+  assert.deepEqual(result.pending.values, values())
+})
+test('resume journal survives close with the same reference and one restarted queue', () => {
+  const storage = storageWith(draft({ pending: pending(), step: 3 }))
+  append(storage, change(801, 'email-backup', { submissionId: ID, values: values() }))
+  append(storage, change(802, 'retry', { at: START + 3_600_000 }))
+  const result = recover(storage.clone())
+  assert.equal(result.pending.id, ID)
+  assert.equal(result.pending.status, 'queued')
+  assert.equal(result.pending.code, '')
+  assert.equal(result.pending.nextAttempt, 0)
+  assert.equal(result.pending.nextAttemptAt, START + 3_600_000)
+  assert.deepEqual(result.pending.values, values())
+  assert.deepEqual(recover(storage.clone()), result)
+  assert.deepEqual(stripApplied(flushApplicationJournal(storage)), result)
+})
+for (const acceptanceFirst of [true, false]) test(`native acceptance wins over email backup with acceptance ${acceptanceFirst ? 'first' : 'last'} in journal`, () => {
+  const storage = storageWith(draft({ pending: pending(), step: 3 }))
+  append(storage, change(acceptanceFirst ? 801 : 802, 'accepted', { submissionId: ID, receiptId: ID }))
+  append(storage, change(acceptanceFirst ? 802 : 801, 'email-backup', { submissionId: changeId(700), values: values() }))
+  const result = recover(storage)
+  assert.equal(result.pending, null)
+  assert.equal(result.receipt.id, ID)
+  assert.deepEqual(result.values, values())
+})
+test('interrupted email-backup compaction replays once and retains the paused reference', () => {
+  const storage = storageWith(draft({ pending: pending(), step: 3 }))
+  append(storage, change(801, 'email-backup', { submissionId: ID, values: values() }))
+  storage.failRemove = 1
+  assert.throws(() => flushApplicationJournal(storage), /Simulated interrupted/)
+  const reopened = storage.clone(), result = recover(reopened)
+  assert.equal(result.pending.code, 'email_backup')
+  assert.equal(result.pending.id, ID)
+  assert.equal(result.pending.nextAttemptAt, null)
+  assert.deepEqual(stripApplied(flushApplicationJournal(reopened)), result)
+})
+test('native receipt reference survives hydration without implying email delivery metadata', () => {
+  const accepted = applyApplicationChange(draft({ pending: pending(), step: 3 }), { type: 'accepted', submissionId: ID, receiptId: ID, at: START + 1000 })
+  const result = restore(accepted)
+  assert.deepEqual(result.receipt, { id: ID, at: START + 1000 })
+  assert.equal(result.pending, null)
+  assert.deepEqual(Object.keys(result.receipt).sort(), ['at', 'id'])
+})
+
 console.log(`${passed} UTech client state checks passed. Pure functions only; browser autosave, HTTP classification, and email delivery require separate integration verification.`)

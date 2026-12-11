@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import useUTechApplication from './useUTechApplication.js'
+import { applicationEmailText, applicationEmailLink } from './utechNativeForm.mjs'
 
 const sections = [
   { title: 'About you', fields: [
@@ -74,11 +75,41 @@ function Review({ values, editable = false, onEdit }) {
   })
 }
 
+function EmailOptions({ values, reference, copyOnly = false, disabled = false, onOpen }) {
+  const textRef = useRef(null)
+  const [copyMessage, setCopyMessage] = useState('')
+  const [showText, setShowText] = useState(false)
+  const text = applicationEmailText(values, reference)
+  const href = applicationEmailLink(values, reference, copyOnly)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyMessage('Copied. You can paste the full application into your email.')
+    } catch {
+      setShowText(true)
+      setCopyMessage('Select and copy the application text below.')
+      requestAnimationFrame(() => { textRef.current?.focus(); textRef.current?.select() })
+    }
+  }
+  return <div className="ut-email-options">
+    <div className="ut-form-actions">
+      <a className="ut-email-link" href={!disabled && href ? href : undefined} aria-disabled={disabled || !href} onClick={event => { if (disabled || !href) event.preventDefault(); else onOpen?.() }}>{copyOnly ? 'Email yourself a copy' : 'Open email backup'}</a>
+      <button type="button" onClick={copy}>Copy application</button>
+    </div>
+    <p className="ut-small">{copyOnly ? 'Opens a draft to your email address. Press Send in your email app to keep a copy.' : 'Opens a draft to partnerships@hope1source.me with you copied. Review it and press Send in your email app.'}</p>
+    <p role="status" className="ut-small">{copyMessage}</p>
+    <details className="ut-help" open={showText} onToggle={event => setShowText(event.currentTarget.open)}>
+      <summary>Full application text</summary>
+      <textarea ref={textRef} className="ut-email-text" readOnly rows={9} aria-label="Application email text" value={text} />
+    </details>
+  </div>
+}
+
 export default function UTechAdmissions() {
   const formRef = useRef(null)
   const headingRef = useRef(null)
   const previewOnly = import.meta.env.VITE_UTECH_PREVIEW === 'true' || import.meta.env.VITE_UTECH_APPLICATIONS_ENABLED !== 'true'
-  const { state, ready, storageWarning, canSave, setField, setStep, submit, retry, edit, clear } = useUTechApplication({ previewOnly })
+  const { state, ready, storageWarning, canSave, reference, setField, setStep, submit, retry, edit, clear, emailBackup } = useUTechApplication({ previewOnly })
   const { values, step, pending, receipt } = state
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState({})
@@ -116,6 +147,7 @@ export default function UTechAdmissions() {
   const retained = canSave ? 'Your application is saved here.' : 'Keep this page open; browser saving is unavailable.'
   const queuedMessage = pending?.status === 'sending' ? 'Sending your application…'
     : pending?.status === 'exhausted' ? `We couldn’t confirm submission. ${retained} Retry now or contact partnerships@hope1source.me.`
+    : pending?.code === 'email_backup' ? 'Online retries are paused. Review the email draft and press Send in your email app. This page cannot confirm an email was sent.'
     : pending?.status === 'blocked' ? uncertain ? 'We couldn’t confirm whether your application was sent. Please contact partnerships@hope1source.me before submitting again.' : 'Your application was not submitted. Check your answers or contact partnerships@hope1source.me.'
     : pending?.nextAttempt >= 9 ? `Submission is not confirmed. ${retained} We’ll try once more ten minutes after the initial retries.`
     : `Submission is not confirmed. ${retained} We’ll retry every 15 seconds for two minutes.`
@@ -125,7 +157,7 @@ export default function UTechAdmissions() {
         <div className="ut-form-header">
           <p className="ut-pill">{previewOnly ? 'Application preview' : 'Admissions'}</p>
           <h2 id="utech-admissions-title">UTech application</h2>
-          <p id="utech-apply-help">{canSave ? 'Saved in this browser as you type. ' : ''}{previewOnly ? 'Email sending is disabled in this preview.' : 'Review, then select Send application to email a copy to you and partnerships@hope1source.me.'}</p>
+          <p id="utech-apply-help">{canSave ? 'Saved in this browser as you type. ' : ''}{previewOnly ? 'Sending is disabled in this preview.' : 'Review, then submit to UTech. You can email yourself a copy or use the email backup.'}</p>
           {storageWarning && <p className="ut-form-error" role="status">{storageWarning}</p>}
           {!done && !pending && <details className="ut-help"><summary>Help with the application</summary><p>Choose your education and interests, skip optional questions, and review your answers before sending.</p></details>}
         </div>
@@ -159,11 +191,14 @@ export default function UTechAdmissions() {
               <p role="status" aria-live="polite">{queuedMessage}</p>
               {!['blocked', 'exhausted'].includes(pending.status) && <p className="ut-small">{canSave ? 'Keep this page open for automatic retries. If you close it, the saved submission resumes when you return.' : 'Automatic retries work while this page stays open. Closing it will lose these answers.'}</p>}
               {pending.status === 'exhausted' && <button type="button" className="ut-primary" onClick={retry}>Retry submission</button>}
+              {pending.code === 'email_backup' && <button type="button" className="ut-primary" onClick={retry}>Resume online submission</button>}
               {pending.status === 'blocked' && !uncertain && <button type="button" onClick={() => { edit(); setEditing(false); focus() }}>Edit application</button>}
-            </div> : <div className="ut-form-actions"><button type="button" className="ut-primary" disabled={!ready || previewOnly} onClick={finish}>Send application</button></div>}
+            </div> : <div className="ut-form-actions"><button type="button" className="ut-primary" disabled={!ready || previewOnly} onClick={finish}>Submit application</button></div>}
+            <EmailOptions values={pending?.values || values} reference={reference} disabled={!ready || previewOnly} onOpen={() => emailBackup(values)} />
           </>}
           {done && <>
-            <p role="status">Your application was submitted. Email copies are on their way to {values.email} and partnerships@hope1source.me.</p>
+            <p role="status">Your application was submitted to UTech. You can email yourself a copy below.</p>
+            <EmailOptions values={values} reference={reference} copyOnly disabled={!ready || previewOnly} />
             <details className="ut-help"><summary>View submitted answers</summary><Review values={values} /></details>
           </>}
           {!pending && <div className="ut-saved-actions">{canSave && <p className="ut-small">Your answers stay in this browser. Clear them when finished on a shared device.</p>}<button type="button" disabled={!ready} onClick={() => { clear(); setEditing(false); setErrors({}); focus() }}>{canSave ? 'Clear saved application' : 'Clear application'}</button></div>}

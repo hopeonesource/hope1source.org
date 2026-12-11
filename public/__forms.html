@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>UTech form registration</title>
+  </head>
+  <body>
+    <!-- Netlify scans this static blueprint. The application UI lives at /utech. -->
+    <form name="utech-application" method="POST" data-netlify="true" netlify-honeypot="website" hidden>
+      <input type="hidden" name="form-name" value="utech-application" />
+      <input type="hidden" name="submissionId" />
+      <input type="hidden" name="subject" value="UTech application — January–June 2027" />
+      <input type="text" name="first" maxlength="80" required />
+      <input type="text" name="last" maxlength="80" required />
+      <input type="email" name="email" maxlength="254" required />
+      <input type="text" name="city" maxlength="100" />
+      <input type="text" name="region" maxlength="80" />
+      <input type="text" name="education" maxlength="100" required />
+      <input type="text" name="track" maxlength="100" required />
+      <input type="text" name="format" maxlength="40" />
+      <textarea name="goal" maxlength="600"></textarea>
+      <input type="text" name="military" maxlength="80" />
+      <input type="text" name="service" maxlength="80" />
+      <input type="text" name="serviceType" maxlength="100" />
+      <input type="text" name="website" maxlength="200" />
+    </form>
+  </body>
+</html>

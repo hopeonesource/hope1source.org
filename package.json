@@ -6,20 +6,19 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/write-seo.mjs",
-    "build": "npm run check:utech && node scripts/check-routes.mjs && vite build && node scripts/spa-fallback.mjs && node scripts/build-v3.mjs && node scripts/build-v4.mjs && node scripts/check-v4-prerender.mjs && node scripts/check-every-donate.mjs",
+    "build": "npm run check:utech && node scripts/check-routes.mjs && vite build && node scripts/spa-fallback.mjs && node scripts/build-v3.mjs && node scripts/build-v4.mjs && node scripts/check-utech-forms.mjs --built && node scripts/check-v4-prerender.mjs && node scripts/check-every-donate.mjs",
     "dev:v3": "vite --config preview-v3/vite.config.js",
     "preview": "vite preview --host",
     "check:routes": "node scripts/check-routes.mjs",
     "dev:v4": "vite --config preview-v4/vite.config.js",
     "check:v4": "node scripts/check-v4-prerender.mjs",
     "check:donations": "node scripts/check-every-donate.mjs",
-    "check:utech:application": "node scripts/check-utech-application.mjs",
-    "check:utech": "node scripts/check-utech-application.mjs && node scripts/check-utech-client.mjs"
+    "check:utech": "node scripts/check-utech-forms.mjs && node scripts/check-utech-client.mjs",
+    "check:utech:forms": "node scripts/check-utech-forms.mjs"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.9",
     "@fontsource/source-sans-3": "^5.2.8",
-    "@netlify/blobs": "^11.1.13",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.9.1"

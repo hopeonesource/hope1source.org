@@ -1,54 +1,54 @@
 # UTech application intake
 
-The browser saves each field and the current step under `utech.application.v1` in localStorage. Answers remain after reload and after successful submission until the applicant chooses **Clear saved application**. A storage failure shows a warning and retains the in-memory form. Submission begins only when the applicant selects **Send application** on the review step.
+UTech uses native Netlify Forms for online applications. Netlify stores the submitted answers and can notify the fixed `partnerships@hope1source.me` inbox for verified submissions. There is no separate email provider, custom submission function, server-side duplicate store, or email API secret.
 
-## Submission and retry contract
+The browser saves each answer and the current step in localStorage under `utech.application.v1`. Answers remain after reload and successful submission until the applicant clears them. A storage failure displays a warning and keeps the current answers in memory. Sending begins only after the applicant selects **Submit application** on the review step.
 
-The browser persists an immutable copy of the reviewed answers and a UUID before sending `POST /api/utech/application`. It reuses that payload and `Idempotency-Key` for every automatic or manual retry. Editing and clearing are disabled while confirmation is pending.
+## Native form registration
 
-Attempts are scheduled at 0, 15, 30, 45, 60, 75, 90, 105, and 120 seconds, followed by one final attempt at 720 seconds: ten minutes after the initial two-minute retry period. Requests time out after 12 seconds. Network failures, HTTP 408/429, and server errors retry; server `Retry-After` is respected. Validation/permanent failures stop for correction. An unresolved duplicate-protection conflict stops for staff follow-up.
+`public/__forms.html` is the static registration blueprint. Vite copies the shared `public/` directory into `dist/v4`, so Netlify can detect the `utech-application` form at deploy time. The blueprint includes every application field, `form-name`, `submissionId`, `subject`, and the `website` honeypot. It is hidden and marked `noindex`.
 
-Browser timers cannot run on a closed page and may be delayed in background tabs. Reopening restores the explicitly submitted queue and makes one due attempt, skipping missed timer slots rather than sending a burst. It does not submit an unsubmitted draft. After the final failed attempt, **Retry submission** reuses the original payload/key. Successful confirmation persists a receipt and stops future retries, including after reload.
+The application sends an `application/x-www-form-urlencoded` POST to `/__forms.html`. It must include `form-name=utech-application`, use exactly the registered field names, and include the honeypot. JSON submissions are not supported by Netlify Forms. The `email` field supplies the Reply-to address on the team's notification. The subject is supplied by the application and remains stable for retries.
 
-Every change first writes a unique synchronous localStorage journal entry. Web Locks then serialize merging those entries into the combined record; acknowledgments make replay safe if a tab closes between writing the combined record and removing its journal entries. A closing tab therefore retains its latest entry even while another tab holds the write lock. Submission attempts use a separate cross-tab lock where supported. Server-side duplicate protection remains authoritative when browser locking is unavailable. Applicants can review retained submitted answers or explicitly clear them on a shared device.
+Netlify's normal spam filtering remains enabled. A submission filtered as spam may appear only in the **Spam submissions** list; honeypot failures are quietly rejected. Missing submissions should be investigated through Netlify's Forms interface. There is no custom spam-recovery endpoint or automatic bypass.
 
-## Email endpoint
+## Saved answers, submissions, and retries
 
-The endpoint validates exact field names/options, email format, lengths, body bytes, request origin, production deployment context, and an empty honeypot. Netlify rate limits requests per IP. Email secrets and email calls exist only in the function, outside the static publish directory.
+Each change first writes a unique synchronous localStorage journal entry. When Web Locks are available, the browser merges entries into the combined record, records acknowledgments, removes the processed entries, and compacts the record. A tab closing before it acquires the lock therefore retains its latest entry. Without a usable write lock, journal entries remain available for replay instead of being deleted by an unsafe concurrent compaction.
 
-Resend receives a batch of two separately addressed plain-text messages: the fixed `partnerships@hope1source.me` inbox and the validated applicant address. If those addresses are identical, it sends one message. The applicant copy is a submission confirmation, not an admission decision.
+The final submission stores a copy of the exact reviewed answers and a UUID reference before the first request. Every retry uses that same snapshot and `submissionId`. An unsubmitted draft never sends on reload. A separate browser lock prevents simultaneous sends from ordinary tabs where Web Locks are available.
 
-Strongly consistent, site-scoped Netlify Blobs hold immutable request bindings, claims, and acceptance receipts. They contain a keyed payload digest, timestamps, an opaque reference, sender/template metadata, and provider IDs; they do not contain application answers or applicant addresses. The same application content submitted with a new browser key resolves to its existing receipt. A stable provider idempotency key also covers a lost provider response or a receipt-storage outage.
+Attempts are scheduled at 0, 15, 30, 45, 60, 75, 90, 105, and 120 seconds, followed by one final attempt at 720 seconds: ten minutes after the first two-minute period. Requests time out after 12 seconds. Transient failures retry and respect `Retry-After`; permanent failures stop. Closed or suspended pages cannot keep precise timers. Reopening restores the explicit submission and skips missed timer slots instead of sending a burst.
 
-Do not delete the store `utech-applications-v1-production`, change `UTECH_IDEMPOTENCY_SECRET`, or change the existing template renderer while applications may retry. If provider acceptance remains unknown after 23 hours, the endpoint stops instead of risking a duplicate beyond the provider's 24-hour key window. Staff must investigate those cases. Provider acceptance is not proof of inbox delivery; delivery/bounce status must be checked in the provider.
+**Native Netlify Forms does not document an idempotency key or a browser receipt lookup. The hidden reference is not server-side duplicate protection.** If Netlify processes a request but its response is lost, a retry can create another submission and another notification. Browser locking, the retained reference, and stopping after an acknowledged response reduce ordinary duplicate clicks and reloads; they do not provide exactly-once delivery. Staff can recognize repeated references in Netlify submissions and notification details. The code does not automatically delete or merge native submission records.
 
-## Activation requirements
+An HTTP success records a local acknowledgment and stops the queue. It is not proof that a notification reached an inbox, and it does not prove that a submission passed spam filtering. Netlify does not automatically email each applicant a confirmation through this setup.
 
-As of this change, no email provider credentials are configured for the Netlify site or team. The implementation is tested with an isolated provider stub; it must not be represented as active email delivery until configuration and a live acceptance check are complete.
+## Email copy and backup
 
-Use a verified sending domain/address in Resend, preferably `partnerships@hope1source.me`, with an API key restricted to sending from that domain. Add the API key through Netlify's secure environment-variable settings, not in source, chat, a browser bundle, or an Oyen project file.
+The applicant can open their own email application with the reviewed answers prefilled. A backup draft is addressed to `partnerships@hope1source.me`, with the applicant copied, and carries the same reference when available. The applicant must review and send the draft themselves. Opening an email draft pauses the automatic online queue so it does not continue retrying while the applicant uses the backup.
 
-Required environment variables on site `hope1source-org` (`c12caaa2-7ce9-4538-bd5b-e07aa3d2e3f7`), **production context and Functions scope**:
+An email draft is not proof of sending or delivery. A mail client may be unavailable or may limit the length of a `mailto:` link; the retained answers remain available on the page. An ambiguous earlier online request may still have been captured, so a backup email can also duplicate it. Staff should compare the reference.
 
-| Variable | Value |
-| --- | --- |
-| `RESEND_API_KEY` | Secret sending API key |
-| `UTECH_APPLICATION_FROM` | Verified sender, such as `UTech <partnerships@hope1source.me>` |
-| `UTECH_APPLICATION_ORIGIN` | `https://hope1source.org` |
-| `UTECH_IDEMPOTENCY_SECRET` | Secret stable cryptographically random value, at least 32 bytes |
-| `UTECH_APPLICATIONS_ENABLED` | `true` only when provider setup is complete |
+## Activation and notification setup
 
-The code fails closed if these settings are absent. The browser build flag `VITE_UTECH_APPLICATIONS_ENABLED` is enabled only by Netlify's production context. Other builds retain a non-sending application preview; the offline preview also explicitly forces preview mode. This flag contains no secret and does not bypass the server gate.
+1. Enable **Forms > Form detection** for the `hope1source-org` Netlify site, then deploy the reviewed build. Enabling detection alone does not register the form until a deployment is processed.
+2. Verify that the deployed `/__forms.html` exists and the Forms interface lists `utech-application` with the expected fields.
+3. Configure a notification specifically for `utech-application` to `partnerships@hope1source.me`. The inbox must belong to an active team member or complete Netlify's external-recipient confirmation. A pending confirmation does not receive submission notifications.
+4. Confirm the notification recipient and perform one coordinated, clearly labeled test with a real controlled address and realistic text. Inspect verified and spam submissions and the receiving inbox separately. Do not repeatedly post a test to work around filtering.
 
-After setup, run the tests, release the reviewed commit through the existing production workflow, and verify the exact published commit/function. A clearly labeled synthetic canary using `partnerships@hope1source.me` as the applicant tests acceptance without sending to an unrelated person. Repeat that exact key and payload to verify receipt reuse; check the provider/inbox separately for delivery. Do not use real applicant data for testing.
+The build flag `VITE_UTECH_APPLICATIONS_ENABLED` is true only in Netlify's production context. Other builds keep a non-sending preview; the offline preview also explicitly forces preview mode. No provider credentials or new DNS records are required for native Forms. Form detection and notification confirmation must be verified before describing online intake or notification email as operational.
 
-## Verification commands
+## Verification
 
 ```sh
 npm run check:utech
 VITE_UTECH_APPLICATIONS_ENABLED=true VITE_V4_BASE=/ VITE_SITE_ORIGIN=https://hope1source.org VITE_SITE_INDEXABLE=true VITE_ASSET_ORIGIN=https://hope1source-org.netlify.app node scripts/build-v4.mjs
+node scripts/check-utech-forms.mjs --built
 node scripts/check-v4-prerender.mjs
 node scripts/check-every-donate.mjs
 ```
 
-Both the aggregate build and Netlify build run the backend/client contract checks. Browser verification must additionally cover typing/reload restoration, explicit-submit-only behavior, the timed retry sequence, an ambiguous response, accepted receipt readback after reload, storage denial, concurrent tabs, and phone/desktop layouts. Keep provider calls mocked during local testing. Oyen evidence is stored under `UTech-Oyen-Files/output/application-intake/` outside the repository.
+Both aggregate and Netlify builds run the native form and client state checks. Browser verification additionally covers field restoration after reload and tab closure, the reviewed snapshot, request encoding, transient retries, local acknowledgment after reload, concurrent tabs, storage denial, phone/desktop layout, and opening an email draft without claiming it was sent. Local tests mock submission responses and never contact Netlify Forms. Oyen evidence lives under `UTech-Oyen-Files/output/application-intake/` outside this repository.
+
+See [Netlify Forms setup](https://docs.netlify.com/manage/forms/setup/), [submission handling](https://docs.netlify.com/manage/forms/submissions/), and [notification requirements](https://docs.netlify.com/manage/forms/notifications/).

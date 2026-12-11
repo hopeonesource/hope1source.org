@@ -60,10 +60,15 @@ export function applyApplicationChange(state, change) {
     case 'field': return state.pending || state.receipt || !Object.hasOwn(FIELD_LIMITS, change.key) || typeof change.value !== 'string' || change.value.length > FIELD_LIMITS[change.key] ? state : { ...state, values: { ...state.values, [change.key]: change.value } }
     case 'step': return state.pending || state.receipt || !Number.isInteger(change.step) || change.step < 0 || change.step > 3 ? state : { ...state, step: change.step }
     case 'submit': return state.pending || state.receipt || !UUID.test(change.submissionId) || !validValues(change.values) ? state : { ...state, values: { ...change.values }, step: 3, pending: createSubmission(change.values, change.submissionId, change.at) }
-    case 'attempt': return state.pending?.id !== change.pending.id ? state : { ...state, pending: change.pending }
+    case 'attempt': return state.pending?.id !== change.pending.id || state.pending.code === 'email_backup' ? state : { ...state, pending: change.pending }
     case 'accepted': return state.pending?.id !== change.submissionId ? state : { ...state, pending: null, receipt: { id: change.receiptId, at: change.at } }
-    case 'failed': return state.pending?.id !== change.pending.id ? state : { ...state, pending: change.pending }
-    case 'retry': return state.pending?.status !== 'exhausted' ? state : { ...state, pending: createSubmission(state.pending.values, state.pending.id, change.at) }
+    case 'failed': return state.pending?.id !== change.pending.id || state.pending.code === 'email_backup' ? state : { ...state, pending: change.pending }
+    case 'retry': return state.pending?.status !== 'exhausted' && state.pending?.code !== 'email_backup' ? state : { ...state, pending: createSubmission(state.pending.values, state.pending.id, change.at) }
+    case 'email-backup': {
+      if (state.receipt || !validValues(change.values) || !UUID.test(change.submissionId)) return state
+      const pending = state.pending || createSubmission(change.values, change.submissionId, change.at)
+      return { ...state, values: { ...pending.values }, step: 3, pending: { ...pending, status: 'blocked', code: 'email_backup', nextAttemptAt: null } }
+    }
     case 'edit': return state.pending?.status !== 'blocked' || ['acceptance_uncertain', 'submission_key_conflict'].includes(state.pending.code) ? state : { ...state, pending: null, step: 0 }
     case 'clear': return state.pending ? state : emptyApplication()
     default: return state

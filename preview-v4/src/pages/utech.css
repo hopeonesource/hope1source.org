@@ -48,7 +48,7 @@
 .ut-hero-art img, .ut-exhibit img { display: block; width: 100%; height: auto; aspect-ratio: 3/2; object-fit: cover; }
 .ut-hero-art img { border-inline-start: .4rem solid var(--red); }
 .ut-hero-art figcaption, .ut .ut-small { margin-top: .5rem; font-size: .9rem; }
-.ut button, .ut .ut-hero-link {
+.ut button, .ut .ut-hero-link, .ut .ut-email-link {
   display: inline-flex; justify-content: center; align-items: center; text-align: center;
   min-height: 48px; min-width: 48px; max-width: 100%; padding: .65rem 1rem;
   font: 700 1rem/1.4 var(--heading); border-radius: .25rem; cursor: pointer;
@@ -102,6 +102,9 @@
 .ut-submission-status button { margin-top: .8rem; }
 .ut-saved-actions { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .ut .ut-saved-actions button { margin-top: .5rem; background: transparent; border: 0; padding-inline: 0; text-decoration: underline; }
+.ut-email-options { margin-top: 1.3rem; }
+.ut-email-text { width: 100%; min-height: 12rem; padding: .75rem; font: 1rem/1.5 Gadugi, Montserrat, sans-serif; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); }
+.ut .ut-email-link[aria-disabled=true] { cursor: default; opacity: .65; }
 .ut-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ut-enrollment { display: flex; align-items: center; min-height: 48px; background: var(--panel); color: var(--ink); }
 .ut-enrollment-window { flex: 1; min-width: 0; overflow: hidden; padding-block: .65rem; }

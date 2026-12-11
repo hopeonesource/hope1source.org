@@ -1,5 +1,5 @@
 [build]
-  command = "npm run check:utech && node scripts/build-v4.mjs && node scripts/check-v4-prerender.mjs && node scripts/check-every-donate.mjs"
+  command = "npm run check:utech && node scripts/build-v4.mjs && node scripts/check-utech-forms.mjs --built && node scripts/check-v4-prerender.mjs && node scripts/check-every-donate.mjs"
   publish = "dist/v4"
 
 [build.environment]

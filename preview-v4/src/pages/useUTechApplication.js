@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { STORAGE_KEY, JOURNAL_PREFIX, RETRY_OFFSETS, emptyApplication, applyApplicationChange, readApplicationJournal, flushApplicationJournal, dueAttempt, failedSubmission } from './utechApplicationState.mjs'
+import { FORM_PATH, buildNativeSubmission } from './utechNativeForm.mjs'
 
 export default function useUTechApplication({ previewOnly = false } = {}) {
   const [state, setState] = useState(emptyApplication)
   const [ready, setReady] = useState(false)
   const [storageWarning, setStorageWarning] = useState('')
   const [canSave, setCanSave] = useState(true)
+  const [emailReference, setEmailReference] = useState('')
   const [wake, setWake] = useState(0)
   const current = useRef(state)
   const committed = useRef(state)
@@ -75,6 +77,7 @@ export default function useUTechApplication({ previewOnly = false } = {}) {
     const restored = read()
     current.current = restored
     setState(restored)
+    setEmailReference(crypto.randomUUID())
     update({ type: 'restore' })
     setReady(true)
     const changed = event => {
@@ -114,23 +117,24 @@ export default function useUTechApplication({ previewOnly = false } = {}) {
           return
         }
         const attempt = { ...pending, nextAttempt: index + 1, status: 'sending', nextAttemptAt: index + 1 < RETRY_OFFSETS.length ? pending.startedAt + RETRY_OFFSETS[index + 1] : Date.now() + 12000 }
-        await update({ type: 'attempt', pending: attempt })
+        const savedAttempt = await update({ type: 'attempt', pending: attempt })
+        if (savedAttempt.receipt || savedAttempt.pending?.id !== attempt.id || savedAttempt.pending.status === 'blocked' || savedAttempt.pending.code === 'email_backup') return
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), 12000)
         try {
-          const response = await fetch('/api/utech/application', {
+          const response = await fetch(FORM_PATH, {
             method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': attempt.id },
-            body: JSON.stringify(attempt.values), signal: controller.signal,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: buildNativeSubmission(attempt.values, attempt.id), signal: controller.signal,
           })
-          const result = await response.json().catch(() => ({}))
-          if (response.ok && result.accepted === true && typeof result.receiptId === 'string' && result.receiptId.trim() && result.receiptId.length <= 100) {
-            await update({ type: 'accepted', submissionId: attempt.id, receiptId: result.receiptId })
+          if (response.ok) {
+            // Native Forms confirms submission by HTTP status, not an email receipt.
+            await update({ type: 'accepted', submissionId: attempt.id, receiptId: attempt.id })
           } else {
-            const retryable = result.retryable !== false && (response.status >= 500 || [408, 429].includes(response.status) || response.ok)
+            const retryable = response.status >= 500 || [408, 429].includes(response.status)
             const header = response.headers.get('Retry-After')
             const retryAfter = header ? (/^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now())) : 0
-            await update({ type: 'failed', pending: failedSubmission(attempt, { retryable, code: result.code || '', error: result.error || '', retryAfter: Number.isFinite(retryAfter) ? retryAfter : 0 }) })
+            await update({ type: 'failed', pending: failedSubmission(attempt, { retryable, code: retryable ? '' : 'submission_rejected', retryAfter: Number.isFinite(retryAfter) ? retryAfter : 0 }) })
           }
         } catch {
           await update({ type: 'failed', pending: failedSubmission(attempt) })
@@ -164,6 +168,8 @@ export default function useUTechApplication({ previewOnly = false } = {}) {
     update({ type: 'retry' })
   }
   const edit = () => update({ type: 'edit' })
-  const clear = () => update({ type: 'clear' })
-  return { state, ready, storageWarning, canSave, setField, setStep, submit, retry, edit, clear }
+  const clear = () => { setEmailReference(crypto.randomUUID()); return update({ type: 'clear' }) }
+  const reference = state.pending?.id || state.receipt?.id || emailReference
+  const emailBackup = values => { if (ready && !previewOnly) update({ type: 'email-backup', submissionId: reference, values: { ...values } }) }
+  return { state, ready, storageWarning, canSave, reference, setField, setStep, submit, retry, edit, clear, emailBackup }
 }
