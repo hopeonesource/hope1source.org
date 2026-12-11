@@ -99,7 +99,24 @@
 .ut-exhibit figcaption { font-weight: bold; }
 .ut-signal { margin-top: .8rem; }
 .ut-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.ut .ut-draft { max-width: none; margin: 0; padding: .65rem 1rem; font: 700 .87rem/1.4 Montserrat, Gadugi, sans-serif; background: var(--red); color: var(--paper); }
+.ut-enrollment { display: flex; align-items: center; min-height: 48px; background: var(--panel); color: var(--ink); }
+.ut-enrollment-window { flex: 1; min-width: 0; overflow: hidden; padding-block: .65rem; }
+.ut .ut-enrollment-text { width: max-content; max-width: 100%; margin: 0 auto; padding-inline: 1rem; font: 700 .87rem/1.4 var(--heading); text-align: center; }
+.ut-enrollment[data-moving=true] .ut-enrollment-text {
+  max-width: none; margin-inline: 0; white-space: nowrap;
+  animation: ut-enrollment-travel var(--ut-banner-duration) linear var(--ut-banner-delay) infinite;
+}
+.ut .ut-enrollment-control { display: none; flex: none; padding: .65rem; border: 0; border-radius: 0; background: transparent; color: inherit; }
+.ut-enrollment[data-ready=true] .ut-enrollment-control { display: inline-flex; }
+.ut .ut-enrollment-control:focus-visible { outline-offset: -4px; }
+@keyframes ut-enrollment-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(var(--ut-banner-distance)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ut-enrollment[data-moving=true] .ut-enrollment-text { max-width: 100%; margin-inline: auto; white-space: normal; animation: none; }
+  .ut-enrollment[data-ready=true] .ut-enrollment-control { display: none; }
+}
 @media (min-width: 36em) {
   .ut-form-actions { flex-direction: row; }
 }

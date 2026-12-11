@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import UTechAdmissions from './UTechAdmissions.jsx'
 import { playCue } from './utechChime.mjs'
 import Seo from '../components/Seo.jsx'
@@ -11,12 +11,49 @@ import veteranLarge from '../assets/utech/veteran-vr-1440.jpg'
 import photo2Small from '../assets/utech/industrial-training-240.webp'
 import photo2Large from '../assets/utech/industrial-training-720.webp'
 
+function EnrollmentBanner() {
+  const windowRef = useRef(null)
+  const textRef = useRef(null)
+  const [paused, setPaused] = useState(false)
+  const [motion, setMotion] = useState(null)
+
+  useEffect(() => {
+    if (paused) return
+    const measure = () => {
+      const width = windowRef.current.clientWidth
+      const textWidth = textRef.current.offsetWidth
+      // Travel at 28 pixels per second, beginning with the message in view.
+      setMotion({
+        '--ut-banner-distance': `${width}px`,
+        '--ut-banner-duration': `${(width + textWidth) / 28}s`,
+        '--ut-banner-delay': `${-textWidth / 28}s`,
+      })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(windowRef.current)
+    observer.observe(textRef.current)
+    measure()
+    return () => observer.disconnect()
+  }, [paused])
+
+  return <div className="ut-enrollment" data-ready={Boolean(motion)} data-moving={Boolean(motion) && !paused} style={motion}>
+    <div className="ut-enrollment-window" ref={windowRef}>
+      <p className="ut-enrollment-text" ref={textRef}>Now enrolling for January–June 2027</p>
+    </div>
+    <button className="ut-enrollment-control" type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Resume banner movement' : 'Pause banner movement'} title={paused ? 'Resume banner movement' : 'Pause banner movement'}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+        {paused ? <path d="M7 4v16l13-8z" fill="currentColor" /> : <path d="M6 4h4v16H6zm8 0h4v16h-4z" fill="currentColor" />}
+      </svg>
+    </button>
+  </div>
+}
+
 export default function UTech() {
   const [soundMessage, setSoundMessage] = useState('')
   return (<>
     <Seo title="UTech" description="Hands-on technology learning in Portsmouth, Virginia." />
     <div className="ut">
-      <p className="ut-draft">Now enrolling for January–June 2027</p>
+      <EnrollmentBanner />
       <section className="ut-hero" aria-labelledby="utech-title">
         <div className="ut-wrap ut-hero-grid">
           <div className="ut-hero-copy">
