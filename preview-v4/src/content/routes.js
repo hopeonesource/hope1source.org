@@ -8,6 +8,7 @@ import { pressArticles, pressArticleAliases } from './pressArticles.js'
  * The current site's public/sitemap.xml is not touched.
  */
 export const pages = [
+  { path: '/utech', priority: '0.6', changefreq: 'monthly' },
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
   { path: '/team', priority: '0.7', changefreq: 'monthly' },

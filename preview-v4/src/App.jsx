@@ -9,6 +9,7 @@ import AccessPoints from './pages/AccessPoints.jsx'
 import ForBackers from './pages/ForBackers.jsx'
 import PublicAgencies from './pages/PublicAgencies.jsx'
 import Readiness from './pages/Readiness.jsx'
+import UTech from './pages/UTech.jsx'
 import CaseStudies from './pages/CaseStudies.jsx'
 import CaseStudy from './pages/CaseStudy.jsx'
 import Contact from './pages/Contact.jsx'
@@ -66,6 +67,7 @@ export function AppRoutes() {
           ))}
           <Route path="privacy" element={<Privacy />} />
           <Route path="terms" element={<Terms />} />
+          <Route path="utech" element={<UTech />} />
           <Route path="case-studies" element={<CaseStudies />} />
           {allStories.map((story) => (
             <Route
