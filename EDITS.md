@@ -2946,6 +2946,13 @@ The headline, roster, roles, biographies, and photos are unchanged.
 - **Application scope:** The application remains a sample-only preview that clears answers and sends nothing. Sending is hard-disabled; no email endpoint, integration, or credentials are deployed. The public label is “Application preview”.
 - **Validation:** Production build, 47-page prerender/metadata/internal-link/sitemap/404 checks, and all 45 donation regression checks passed. An independent source review found no blockers. Responsive integrated-page verification is recorded with the release artifacts on Oyen.
 
+### T260 — UTech enrollment banner motion
+
+- **Request / authorization:** Continuously move the enrollment message slowly from left to right, re-enter from the left after it exits, change the band to #E5E5E5, and deploy to production.
+- **Change:** Keeps the exact January–June 2027 wording and moves it at approximately 28 CSS pixels per second across phone and desktop widths. Black text provides contrast against the requested light gray. A pause control shows the full static message; reduced-motion preferences disable animation and hide the movement control.
+- **Scope:** Changes only the UTech banner. The photo border stays #C1272D, the UTech title stays #FFFFFF, and application intake remains disabled.
+- **Validation / release:** Production build, 47-page prerender/metadata/link/sitemap/404 checks, and all 45 donation checks pass. Independent source review found no remaining blockers. Responsive motion, accessibility, and form checks are recorded with the Oyen release artifacts. The offline preview and site patch are rebuilt on Oyen; production is released through a dedicated PR and the existing Netlify project.
+
 ## Resolved placement
 
 ### C01 — Partner Success
