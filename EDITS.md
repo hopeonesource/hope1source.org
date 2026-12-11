@@ -2938,6 +2938,14 @@ The headline, roster, roles, biographies, and photos are unchanged.
 - **Validation:** Production-context build and prerender checks passed for all 46 pages, 30 aliases, and 886 internal links. The full aggregate build also passed, including the noindex preview. Added regression checks for the entry, original date, attribution, chronological order, safe external links, and historical-alert distinction.
 - **Release:** Uses the existing GitHub PR and automatic Netlify publishing workflow.
 
+### T259 — Publish the reviewed UTech page
+
+- **Request / authorization:** Publish the approved UTech page at `https://hope1source.org/utech`.
+- **Page:** Adds the exact “Now enrolling for January–June 2027” banner, with #C1272D background and #FFFFFF text; concise program information before the form; and an illustrative 28-year-old veteran in civilian clothes using VR, visible on phones and desktop.
+- **Publication:** Registers `/utech` in the shared React route tree and prerender/sitemap list. Uses the existing site header, footer, canonical, and metadata behavior. No domain, navigation, homepage, or donation configuration is changed.
+- **Application scope:** The application remains a sample-only preview that clears answers and sends nothing. Sending is hard-disabled; no email endpoint, integration, or credentials are deployed. The public label is “Application preview”.
+- **Validation:** Production build, 47-page prerender/metadata/internal-link/sitemap/404 checks, and all 45 donation regression checks passed. An independent source review found no blockers. Responsive integrated-page verification is recorded with the release artifacts on Oyen.
+
 ## Resolved placement
 
 ### C01 — Partner Success
