@@ -2953,6 +2953,15 @@ The headline, roster, roles, biographies, and photos are unchanged.
 - **Scope:** Changes only the UTech banner. The photo border stays #C1272D, the UTech title stays #FFFFFF, and application intake remains disabled.
 - **Validation / release:** Production build, 47-page prerender/metadata/link/sitemap/404 checks, and all 45 donation checks pass. Independent source review found no remaining blockers. Responsive motion, accessibility, and form checks are recorded with the Oyen release artifacts. The offline preview and site patch are rebuilt on Oyen; production is released through a dedicated PR and the existing Netlify project.
 
+### T261 — UTech browser autosave and email submission
+
+- **Request / authorization:** Save each application entry in the browser, send only after the final selection, email copies to the applicant and `partnerships@hope1source.me`, and retry every 15 seconds for two minutes followed by one retry ten minutes later. The user delegated provider/design choices; Resend was selected.
+- **Browser behavior:** Saves entries and progress using a durable local journal and a combined localStorage record. Reload/closed-tab recovery retains the draft or explicitly submitted queue. The exact reviewed snapshot and submission ID remain fixed across retries; confirmed answers and receipt remain until the applicant explicitly clears them. Cross-tab locks serialize merging and sends; lockless browsers retain the journal. Storage failures retain the current-page form and show accurate warnings.
+- **Submission:** Adds a production-only Netlify endpoint with strict validation, bounded bodies, origin checks, per-IP rate limiting, and separate plain-text messages to the applicant and the fixed partner inbox. Strongly consistent immutable Blobs records and provider idempotency prevent duplicate emails after concurrency or ambiguous responses. No application answers or applicant addresses are stored in Blobs/logs.
+- **Retry behavior:** Attempts at 0, 15, 30, 45, 60, 75, 90, 105, 120, and 720 seconds. Background/closed-page limits are stated; reopening skips missed slots without a burst. Server backoff is respected, terminal failures stop, and manual retry preserves the submission ID. Unknown provider acceptance stops before its idempotency window expires.
+- **Validation:** Backend/client contract checks are included in both build paths. Responsive browser, reload, queued-close, concurrent-tab, network/status, storage-failure, preview-gate, and immutable-snapshot evidence is retained on Oyen. Email transport remains mocked during tests.
+- **Activation status:** Prepared for release, with live activation pending Resend sign-in, a verified sender, secure production Functions variables, and a controlled acceptance/readback check. No email has been sent and this entry does not claim production activation. See `docs/UTECH_APPLICATION_INTAKE.md`.
+
 ## Resolved placement
 
 ### C01 — Partner Success

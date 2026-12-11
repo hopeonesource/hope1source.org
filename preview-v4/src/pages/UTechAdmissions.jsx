@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import useUTechApplication from './useUTechApplication.js'
 
 const sections = [
   { title: 'About you', fields: [
@@ -25,10 +26,10 @@ const stepTitles = ['About you', 'Education', 'Service', 'Review']
 const lastStep = sections.length
 const serviceStep = 2
 
-function Field({ field, error, onChange }) {
+function Field({ field, value, error, onChange }) {
   const id = 'utech-app-' + field.key
   const props = {
-    id, name: field.key, required: field.required, onChange,
+    id, name: field.key, value, required: field.required, onChange,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? id + '-error' : undefined,
   }
@@ -36,7 +37,7 @@ function Field({ field, error, onChange }) {
     <div className={field.multiline ? 'ut-field-wide' : undefined}>
       <label htmlFor={id}>{field.label}{!field.required && <small> (optional)</small>}</label>
       {field.options ? (
-        <select {...props} defaultValue="">
+        <select {...props}>
           <option value="">Choose an option</option>
           {field.options.map(option => <option key={option}>{option}</option>)}
         </select>
@@ -60,154 +61,112 @@ function fieldError(control) {
   return ''
 }
 
+function Review({ values, editable = false, onEdit }) {
+  return sections.map((section, i) => {
+    const answered = section.fields.filter(field => values[field.key]?.trim())
+    return <section key={section.title} className="ut-review-group" aria-labelledby={'ut-review-' + i}>
+      <div className="ut-review-heading">
+        <h4 id={'ut-review-' + i}>{section.title}</h4>
+        {editable && <button type="button" aria-label={'Edit ' + section.title} onClick={() => onEdit(i)}>Edit</button>}
+      </div>
+      {answered.length ? <dl className="ut-review-list">{answered.map(field => <div key={field.key}><dt>{field.label}</dt><dd>{values[field.key].trim()}</dd></div>)}</dl> : <p>Skipped</p>}
+    </section>
+  })
+}
+
 export default function UTechAdmissions() {
   const formRef = useRef(null)
   const headingRef = useRef(null)
-  const attempt = useRef(null)
-  // Publishing this page does not enable application or email intake.
-  const liveIntake = false
-  const [busy, setBusy] = useState(false)
-  const [sent, setSent] = useState(false)
-  const [step, setStep] = useState(0)
+  const previewOnly = import.meta.env.VITE_UTECH_PREVIEW === 'true' || import.meta.env.VITE_UTECH_APPLICATIONS_ENABLED !== 'true'
+  const { state, ready, storageWarning, canSave, setField, setStep, submit, retry, edit, clear } = useUTechApplication({ previewOnly })
+  const { values, step, pending, receipt } = state
   const [editing, setEditing] = useState(false)
-  const [review, setReview] = useState(null)
   const [errors, setErrors] = useState({})
-  const [message, setMessage] = useState('')
-  const [done, setDone] = useState(false)
+  const done = Boolean(receipt)
   const focus = () => requestAnimationFrame(() => headingRef.current?.focus())
-  function go(index) {
-    setStep(index)
-    setMessage('')
-    setErrors({})
-    focus()
-  }
-  function openReview() {
-    setReview(Object.fromEntries(new FormData(formRef.current)))
-    setEditing(false)
-    go(lastStep)
+  function go(index) { setStep(index); setErrors({}); focus() }
+  function validate(index) {
+    const issues = {}
+    let first
+    for (const field of sections[index].fields) {
+      const control = formRef.current.elements.namedItem(field.key)
+      const reason = fieldError(control)
+      if (reason) { issues[field.key] = reason; first ??= control }
+    }
+    if (first) {
+      setStep(index)
+      setErrors(issues)
+      requestAnimationFrame(() => first.focus())
+      return false
+    }
+    return true
   }
   function advance(event) {
     event.preventDefault()
-    if (step >= lastStep || done) return
-    const issues = {}
-    let first
-    for (const field of sections[step].fields) {
-      const control = formRef.current.elements.namedItem(field.key)
-      const reason = fieldError(control)
-      if (reason) {
-        issues[field.key] = reason
-        first ??= control
-      }
-    }
-    if (first) {
-      setErrors(issues)
-      requestAnimationFrame(() => first.focus())
-      return
-    }
-    if (editing || step === serviceStep) openReview()
+    if (!ready || pending || done || step >= lastStep || !validate(step)) return
+    if (editing || step === serviceStep) { setEditing(false); go(lastStep) }
     else go(step + 1)
   }
-  async function finish() {
-    if (busy) return
-    if (liveIntake) {
-      const values = Object.fromEntries(new FormData(formRef.current))
-      const payload = JSON.stringify(values)
-      if (!attempt.current || attempt.current.payload !== payload) {
-        attempt.current = { payload, id: crypto.randomUUID() }
-      }
-      setBusy(true)
-      setMessage('')
-      try {
-        const result = await fetch('/api/utech/application', {
-          method: 'POST', credentials: 'same-origin',
-          headers: {'Content-Type': 'application/json', 'Idempotency-Key': attempt.current.id},
-          body: payload
-        })
-        if (!result.ok || !(await result.json()).accepted) throw new Error('not accepted')
-        setSent(true)
-      } catch {
-        setMessage('We couldn’t confirm delivery. Your answers are still here. You can retry.')
-        return
-      } finally { setBusy(false) }
-    }
-    attempt.current = null
-    formRef.current.reset()
-    setMessage('')
-    setReview(null)
-    setDone(true)
-    focus()
+  function finish() {
+    if (!ready || pending || done || previewOnly) return
+    for (let i = 0; i < sections.length; i++) if (!validate(i)) return
+    submit(values)
   }
+  const uncertain = pending && ['acceptance_uncertain', 'submission_key_conflict'].includes(pending.code)
+  const retained = canSave ? 'Your application is saved here.' : 'Keep this page open; browser saving is unavailable.'
+  const queuedMessage = pending?.status === 'sending' ? 'Sending your application…'
+    : pending?.status === 'exhausted' ? `We couldn’t confirm submission. ${retained} Retry now or contact partnerships@hope1source.me.`
+    : pending?.status === 'blocked' ? uncertain ? 'We couldn’t confirm whether your application was sent. Please contact partnerships@hope1source.me before submitting again.' : 'Your application was not submitted. Check your answers or contact partnerships@hope1source.me.'
+    : pending?.nextAttempt >= 9 ? `Submission is not confirmed. ${retained} We’ll try once more ten minutes after the initial retries.`
+    : `Submission is not confirmed. ${retained} We’ll retry every 15 seconds for two minutes.`
   return (
     <section className="ut-block ut-application-section" id="utech-admissions-section" aria-labelledby="utech-admissions-title">
       <div className="ut-reflect ut-admissions">
         <div className="ut-form-header">
-          <p className="ut-pill">{liveIntake ? 'Admissions' : 'Application preview'}</p>
+          <p className="ut-pill">{previewOnly ? 'Application preview' : 'Admissions'}</p>
           <h2 id="utech-admissions-title">UTech application</h2>
-          <p id="utech-apply-help">{liveIntake ? 'Review your answers before sending. Completed applications are emailed only to partnerships@hope1source.me.' : 'Try the form. Nothing is sent. Answers clear when you finish or reload.'}</p>
-          {!done && <details className="ut-help">
-            <summary>Help with the application</summary>
-            <p>Use sample details. Choose your education and interests, skip optional questions, and review your answers.</p>
-          </details>}
+          <p id="utech-apply-help">{canSave ? 'Saved in this browser as you type. ' : ''}{previewOnly ? 'Email sending is disabled in this preview.' : 'Review, then select Send application to email a copy to you and partnerships@hope1source.me.'}</p>
+          {storageWarning && <p className="ut-form-error" role="status">{storageWarning}</p>}
+          {!done && !pending && <details className="ut-help"><summary>Help with the application</summary><p>Choose your education and interests, skip optional questions, and review your answers before sending.</p></details>}
         </div>
         <div className="ut-step-body">
           {!done && <>
             <p className="ut-progress" aria-hidden="true">Step {step + 1} of {stepTitles.length}</p>
-            <div className="ut-progress-track" aria-hidden="true">
-              {stepTitles.map((title, i) => <span key={title} data-reached={i <= step} />)}
-            </div>
+            <div className="ut-progress-track" aria-hidden="true">{stepTitles.map((title, i) => <span key={title} data-reached={i <= step} />)}</div>
           </>}
           <h3 ref={headingRef} tabIndex={-1} id="utech-step-title">
             {!done && <span className="ut-sr">Step {step + 1} of {stepTitles.length}. </span>}
-            {done ? (sent ? 'Application received' : 'Preview complete') : sections[step]?.title || 'Review your answers'}
+            {done ? 'Application submitted' : sections[step]?.title || 'Review your answers'}
           </h3>
           {!done && step === serviceStep && <p>These questions are separate and optional. Skip any or all.</p>}
-          <form ref={formRef} hidden={done || step === lastStep} onSubmit={advance} noValidate autoComplete="off" aria-labelledby="utech-step-title" method="post" action="about:blank">
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" hidden aria-hidden="true" />
-            {sections.map((section, i) => (
-              <fieldset hidden={step !== i} key={section.title}>
-                <legend className="ut-sr">{section.title}</legend>
-                <div className="ut-form-grid">
-                  {section.fields.map(field => (
-                    <Field key={field.key} field={field} error={errors[field.key]} onChange={event => {
-                      if (errors[field.key]) setErrors({ ...errors, [field.key]: fieldError(event.currentTarget) })
-                    }} />
-                  ))}
-                </div>
-              </fieldset>
-            ))}
+          <form ref={formRef} hidden={done || step === lastStep} onSubmit={advance} noValidate autoComplete="on" aria-labelledby="utech-step-title" method="post" action="about:blank">
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" hidden aria-hidden="true" value={values.website} onChange={event => setField('website', event.currentTarget.value)} />
+            {sections.map((section, i) => <fieldset hidden={step !== i} disabled={!ready || Boolean(pending)} key={section.title}>
+              <legend className="ut-sr">{section.title}</legend>
+              <div className="ut-form-grid">{section.fields.map(field => <Field key={field.key} field={field} value={values[field.key]} error={errors[field.key]} onChange={event => {
+                setField(field.key, event.currentTarget.value)
+                if (errors[field.key]) setErrors({ ...errors, [field.key]: fieldError(event.currentTarget) })
+              }} />)}</div>
+            </fieldset>)}
             <div className="ut-form-actions">
-              <button type="submit" className="ut-primary">
-                {editing ? 'Return to review' : step === serviceStep ? 'Review answers' : 'Continue'}
-              </button>
+              <button type="submit" className="ut-primary" disabled={!ready}>{editing ? 'Return to review' : step === serviceStep ? 'Review answers' : 'Continue'}</button>
               {!editing && step > 0 && <button type="button" onClick={() => go(step - 1)}>Back</button>}
             </div>
           </form>
-          {!done && step === lastStep && review && (
-            <>
-              {sections.map((section, i) => {
-                const answered = section.fields.filter(field => review[field.key]?.trim())
-                return <section key={section.title} className="ut-review-group" aria-labelledby={'ut-review-' + i}>
-                  <div className="ut-review-heading">
-                    <h4 id={'ut-review-' + i}>{section.title}</h4>
-                    <button type="button" disabled={busy} aria-label={'Edit ' + section.title} onClick={() => { setEditing(true); go(i) }}>Edit</button>
-                  </div>
-                  {answered.length ? <dl className="ut-review-list">{answered.map(field => (
-                    <div key={field.key}><dt>{field.label}</dt><dd>{review[field.key].trim()}</dd></div>
-                  ))}</dl> : <p>Skipped</p>}
-                </section>
-              })}
-              <div className="ut-form-actions">
-                <button type="button" className="ut-primary" disabled={busy} onClick={finish}>
-                  {busy ? 'Sending…' : liveIntake ? 'Send application' : 'Finish and clear answers'}
-                </button>
-              </div>
-              <p role="status" className="ut-form-error">{message}</p>
-            </>
-          )}
-          {done && <>
-            <p>{sent ? 'The email service accepted your application for partnerships@hope1source.me. Your answers have been cleared from this page.' : 'Your answers have been cleared. No application was sent.'}</p>
-            {!sent && <button type="button" onClick={() => { setDone(false); go(0) }}>Start a new preview</button>}
+          {!done && step === lastStep && <>
+            <Review values={pending?.values || values} editable={!pending} onEdit={index => { setEditing(true); go(index) }} />
+            {pending ? <div className="ut-submission-status">
+              <p role="status" aria-live="polite">{queuedMessage}</p>
+              {!['blocked', 'exhausted'].includes(pending.status) && <p className="ut-small">{canSave ? 'Keep this page open for automatic retries. If you close it, the saved submission resumes when you return.' : 'Automatic retries work while this page stays open. Closing it will lose these answers.'}</p>}
+              {pending.status === 'exhausted' && <button type="button" className="ut-primary" onClick={retry}>Retry submission</button>}
+              {pending.status === 'blocked' && !uncertain && <button type="button" onClick={() => { edit(); setEditing(false); focus() }}>Edit application</button>}
+            </div> : <div className="ut-form-actions"><button type="button" className="ut-primary" disabled={!ready || previewOnly} onClick={finish}>Send application</button></div>}
           </>}
+          {done && <>
+            <p role="status">Your application was submitted. Email copies are on their way to {values.email} and partnerships@hope1source.me.</p>
+            <details className="ut-help"><summary>View submitted answers</summary><Review values={values} /></details>
+          </>}
+          {!pending && <div className="ut-saved-actions">{canSave && <p className="ut-small">Your answers stay in this browser. Clear them when finished on a shared device.</p>}<button type="button" disabled={!ready} onClick={() => { clear(); setEditing(false); setErrors({}); focus() }}>{canSave ? 'Clear saved application' : 'Clear application'}</button></div>}
         </div>
       </div>
     </section>

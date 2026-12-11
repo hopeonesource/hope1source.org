@@ -98,6 +98,10 @@
 .ut-exhibit { margin: 0; display: grid; grid-template-columns: 5rem 1fr; align-items: center; gap: .9rem; background: var(--panel); }
 .ut-exhibit figcaption { font-weight: bold; }
 .ut-signal { margin-top: .8rem; }
+.ut-submission-status { margin-top: 1.4rem; padding: 1rem; background: var(--panel); border-inline-start: .3rem solid var(--gold); }
+.ut-submission-status button { margin-top: .8rem; }
+.ut-saved-actions { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.ut .ut-saved-actions button { margin-top: .5rem; background: transparent; border: 0; padding-inline: 0; text-decoration: underline; }
 .ut-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ut-enrollment { display: flex; align-items: center; min-height: 48px; background: var(--panel); color: var(--ink); }
 .ut-enrollment-window { flex: 1; min-width: 0; overflow: hidden; padding-block: .65rem; }
