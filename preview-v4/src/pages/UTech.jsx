@@ -99,7 +99,7 @@ export default function UTech() {
           <h2 id="utech-community-title">Built for our neighbors</h2>
           <p>Listen first. Build with people in Portsmouth. Follow up.</p>
           <details className="ut-help ut-signal"><summary>Hear the UTech chime</summary><button type="button" onClick={async () => setSoundMessage(await playCue() ? 'Chime played.' : 'Sound is unavailable on this device.')}>Play the three-note chime</button><p role="status">{soundMessage}</p></details>
-          <a className="ut-hero-link" href="#utech-admissions-section">Preview the application</a>
+          <a className="ut-hero-link" href="#utech-admissions-section">Start your application</a>
         </section>
         <UTechAdmissions />
       </div>

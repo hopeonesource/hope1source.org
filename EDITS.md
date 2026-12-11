@@ -2953,6 +2953,14 @@ The headline, roster, roles, biographies, and photos are unchanged.
 - **Scope:** Changes only the UTech banner. The photo border stays #C1272D, the UTech title stays #FFFFFF, and application intake remains disabled.
 - **Validation / release:** Production build, 47-page prerender/metadata/link/sitemap/404 checks, and all 45 donation checks pass. Independent source review found no remaining blockers. Responsive motion, accessibility, and form checks are recorded with the Oyen release artifacts. The offline preview and site patch are rebuilt on Oyen; production is released through a dedicated PR and the existing Netlify project.
 
+### T261 — UTech browser autosave and native Netlify applications
+
+- **Request / authorization:** Save each entry in the browser, submit only after the final selection, retry every 15 seconds for two minutes and once ten minutes later, and deploy. Use native Netlify Forms and the applicant's own email app as a backup.
+- **Browser behavior:** Saves entries and progress in a durable local journal. Reload and closed-tab recovery retain the draft or explicitly submitted queue. The reviewed snapshot and submission reference remain fixed across retries; submitted answers remain until explicitly cleared. Cross-tab locks serialize writes and sends; browsers without locks retain the journal. Storage failures show an accurate warning and retain the current-page form.
+- **Submission:** Posts URL-encoded answers to the registered native Netlify form. Team notifications use Netlify's fixed partnerships@hope1source.me recipient. Online success means Netlify accepted the form, not that an email reached an inbox. Applicants can explicitly open a prefilled email to themselves; the backup addresses the team and copies the applicant. Opening a draft pauses online retries and never claims the draft was sent.
+- **Retry behavior:** Attempts at 0, 15, 30, 45, 60, 75, 90, 105, 120, and 720 seconds. Reopening skips missed slots without a burst; server backoff is respected. A stable reference identifies possible duplicate native records after an ambiguous lost response; native Forms does not provide exactly-once delivery.
+- **Validation / release:** Native form registration, field encoding, recipient safety, journal/retry contracts, and built artifact checks run during the build. Responsive browser and failure-recovery evidence is retained on Oyen. Native recipient confirmation and live form readback are tracked in the release artifacts. See docs/UTECH_APPLICATION_INTAKE.md.
+
 ## Resolved placement
 
 ### C01 — Partner Success
