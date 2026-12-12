@@ -2961,6 +2961,12 @@ The headline, roster, roles, biographies, and photos are unchanged.
 - **Retry behavior:** Attempts at 0, 15, 30, 45, 60, 75, 90, 105, 120, and 720 seconds. Reopening skips missed slots without a burst; server backoff is respected. A stable reference identifies possible duplicate native records after an ambiguous lost response; native Forms does not provide exactly-once delivery.
 - **Validation / release:** Native form registration, field encoding, recipient safety, journal/retry contracts, and built artifact checks run during the build. Responsive browser and failure-recovery evidence is retained on Oyen. Native recipient confirmation and live form readback are tracked in the release artifacts. See docs/UTECH_APPLICATION_INTAKE.md.
 
+### T262 — UTech right-to-left banner and robotics copy
+
+- **Request / authorization:** Reverse the enrollment banner while keeping its existing behavior, and replace the program sentence with “Build AI agents and configure robotics, adding projects to your portfolio.” Update the established production route and Oyen delivery files.
+- **Change:** Reverses the animation endpoints and adjusts the initial offset so the message begins in view. The banner continues at 28 CSS pixels per second, fully exits left and re-enters from the right, with the same pause, reduced-motion, and color behavior. Updates the exact requested sentence before the form.
+- **Validation / release:** Focused phone and desktop checks cover direction, speed, loop boundaries, pause, reduced motion, and exact copy. The production build and existing checks run before release; offline preview and exact-commit patches are rebuilt on Oyen.
+
 ## Resolved placement
 
 ### C01 — Partner Success

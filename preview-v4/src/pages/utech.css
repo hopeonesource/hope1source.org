@@ -117,8 +117,8 @@
 .ut-enrollment[data-ready=true] .ut-enrollment-control { display: inline-flex; }
 .ut .ut-enrollment-control:focus-visible { outline-offset: -4px; }
 @keyframes ut-enrollment-travel {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(var(--ut-banner-distance)); }
+  from { transform: translateX(var(--ut-banner-distance)); }
+  to { transform: translateX(-100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ut-enrollment[data-moving=true] .ut-enrollment-text { max-width: 100%; margin-inline: auto; white-space: normal; animation: none; }

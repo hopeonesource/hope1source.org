@@ -22,11 +22,11 @@ function EnrollmentBanner() {
     const measure = () => {
       const width = windowRef.current.clientWidth
       const textWidth = textRef.current.offsetWidth
-      // Travel at 28 pixels per second, beginning with the message in view.
+      // Travel right to left at 28 pixels per second, beginning with the message in view.
       setMotion({
         '--ut-banner-distance': `${width}px`,
         '--ut-banner-duration': `${(width + textWidth) / 28}s`,
-        '--ut-banner-delay': `${-textWidth / 28}s`,
+        '--ut-banner-delay': `${-width / 28}s`,
       })
     }
     const observer = new ResizeObserver(measure)
@@ -73,7 +73,7 @@ export default function UTech() {
       <div className="ut-wrap">
         <section className="ut-block" aria-labelledby="utech-learning">
           <h2 id="utech-learning">Learn by doing</h2>
-          <p>Build AI agents, check their answers, and add projects to your portfolio. Through 2030, the first cohorts will focus on wellness for older adults and caregivers.</p>
+          <p>Build AI agents and configure robotics, adding projects to your portfolio. Through 2030, the first cohorts will focus on wellness for older adults and caregivers.</p>
           <p><strong>Planned tracks:</strong> digital marketing, project management, robotics, and skilled trades.</p>
           <ul className="ut-grid" aria-label="Illustrative training scenes">
             <li><figure className="ut-exhibit"><picture><source media="(min-width: 44em)" srcSet={photo0Large} /><img src={photo0Small} width="240" height="160" loading="lazy" decoding="async" alt="Hands using a laptop and tablet at a workstation" /></picture><figcaption>Applied AI</figcaption></figure></li>
